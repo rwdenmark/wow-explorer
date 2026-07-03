@@ -51,7 +51,7 @@ do {
 } while ($true)
 Write-Host "[start] Postgres healthy." -ForegroundColor Green
 
-# --- 3. Backend (new window; inherits the .env vars set above) ---
+# --- 3. Backend (new window, inherits the .env vars set above) ---
 if (-not $SkipBackend) {
     Write-Host "[start] Launching backend (mvn spring-boot:run)..." -ForegroundColor Cyan
     $backendDir = Join-Path $root 'backend'

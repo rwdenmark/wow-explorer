@@ -37,7 +37,7 @@ Fix it one of two ways:
   → **Add as Maven Project**.
 - Backend only. Open IntelliJ directly on `backend/pom.xml` → **Open as Project**.
 
-Verify under **Project Structure → Modules**: you should see `wow-explorer-backend` with
+Verify under **Project Structure → Modules**. You should see `wow-explorer-backend` with
 libraries attached, not an empty module.
 
 ## Prereqs
@@ -79,18 +79,19 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The page lands pre-populated with Zeuh / Proudmoore. Hit Search.
+Open http://localhost:5173. The page auto-loads Zeuh / Proudmoore on first visit, so it is
+never blank. Search for any other character from there.
 
 > Postgres is left running when the backend stops (`lifecycle-management: start-only`). Stop it
 > with `docker compose down`. To opt out of the auto-start, set `spring.docker.compose.enabled: false`.
+> The compose file binds Postgres to 127.0.0.1 only, so nothing off this machine can reach it.
 
 ## How auth works
 
-The backend exchanges your Client ID + Secret for a Battle.net OAuth access token (Client Credentials grant), caches it until ~60 seconds before expiry, and attaches it as a Bearer token on every API call. The token never reaches the frontend. To rotate, change the values in `.env` and restart the backend.
+The backend exchanges your Client ID + Secret for a Battle.net OAuth access token (Client Credentials grant), caches it until ~60 seconds before expiry, and attaches it as a Bearer token on every API call. The token never reaches the frontend. If Blizzard rejects a token with a 401 before its advertised expiry, the backend drops the cached token, fetches a fresh one, and retries the request once. To rotate, change the values in `.env` and restart the backend.
 
 ## What the page shows
 
-- Character: Name Realm
 - Item Level (equipped)
 - Raid Progress (Raider.IO summary for the current tier, the newest raid the character has actually killed a boss in, e.g. `8/8 H`)
 - Raider IO (current-season Mythic+ overall score)
@@ -99,9 +100,11 @@ The backend exchanges your Client ID + Secret for a Battle.net OAuth access toke
 - Total Mounts
 - Total Pets
 - Total Toys
-- Official Blizzard render image (the high-res `main-raw` asset)
+- Official Blizzard render image (the high-res `main-raw` asset), with race, class, and faction labels on the render card
 
 If Raider.IO has no profile for the character (common for low-played characters), the page falls back to Blizzard-only data and shows `—` for the two Raider.IO fields.
+
+If the realm list fails to load, the dropdown is replaced by an error state with a Retry button. The rest of the page keeps working.
 
 ## API endpoints
 
@@ -111,11 +114,15 @@ If Raider.IO has no profile for the character (common for low-played characters)
 - `DELETE /api/characters/recent/{realmSlug}/{name}` removes one entry from that list.
 - `GET /api/health` is a liveness probe that also warms the database in the background.
 
-The page keeps a recently-viewed list backed by Postgres.
+Lookup and delete inputs are validated first. A blank or over-100-character realm or name gets a 400 before any Blizzard quota is spent.
+
+The page keeps a recently-viewed list backed by Postgres. Every successful search updates it, cached lookups included.
 
 ## Cache + rate limit notes
 
-Blizzard allows 100 req/sec and 36 000 req/hour per Client ID. Caffeine fronts every call so repeated lookups stay free. Idempotent GETs to Blizzard and Raider.IO retry exactly once on connect-level failures (timeouts, dropped connections), never on HTTP error statuses.
+Blizzard allows 100 req/sec and 36 000 req/hour per Client ID. Caffeine fronts every call so repeated lookups stay free. Idempotent GETs to Blizzard and Raider.IO retry exactly once on connect-level failures (timeouts, dropped connections), never on HTTP error statuses. A 429 from Blizzard or Raider.IO surfaces to the client as a 502 with a try-again message.
+
+Render-bounds analysis (the pixel scan that sizes the character in its frame) caches successful results per render URL for a day and skips any image over 5 MB.
 
 ## Tests
 
@@ -127,7 +134,7 @@ cd ../frontend
 npm test
 ```
 
-`CharacterServiceTest` mocks `BlizzardClient` and `RaiderIoClient` and asserts the summary is assembled correctly, including the Raider.IO-missing fallback. Frontend tests run on Vitest with Testing Library (jsdom).
+`CharacterServiceTest` mocks `BlizzardClient` and `RaiderIoClient` and asserts the summary is assembled correctly, including the current-tier raid pick and the Raider.IO-missing fallback. Other backend suites pin the recent-list recording on cache hits, the connect retry and 401 token refresh, the 429-to-502 mapping, the render-bounds scan with its 5 MB guard, and the Flyway migration. Frontend tests run on Vitest with Testing Library (jsdom) and cover the default auto-load, the error banner, the realm error state with retry, and the api layer's URL building and error shaping. Both run in CI.
 
 ## Deploying
 

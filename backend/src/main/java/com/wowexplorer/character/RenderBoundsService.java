@@ -17,10 +17,10 @@ import java.time.Duration;
 
 /**
  * Downloads a character render PNG and measures the character's vertical extent by
- * scanning the alpha channel. The render is a large, mostly-transparent canvas; the
+ * scanning the alpha channel. The render is a large, mostly-transparent canvas. The
  * non-transparent rows are the character, and where they sit varies by race/model.
  *
- * <p>Best-effort: any failure (network, decode, fully transparent) returns null, and
+ * <p>Best effort. Any failure (network, decode, fully transparent) returns null, and
  * the UI falls back to a fixed scale.
  */
 @Component

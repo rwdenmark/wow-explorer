@@ -63,7 +63,7 @@ public class CharacterService {
             Future<Map<String, Object>> mediaF = pool.submit(() -> blizzard.characterMedia(slug, lowerName));
             Future<Map<String, Object>> achievementsF = pool.submit(() -> blizzard.characterAchievements(slug, lowerName));
             Future<Map<String, Object>> mountsF = pool.submit(() -> blizzard.characterMounts(slug, lowerName));
-            // Collections/reputations can 404 for sparse characters; treat absent as empty.
+            // Collections/reputations can 404 for sparse characters, so treat absent as empty.
             Future<Map<String, Object>> petsF = pool.submit(() -> optional(() -> blizzard.characterPets(slug, lowerName)));
             Future<Map<String, Object>> toysF = pool.submit(() -> optional(() -> blizzard.characterToys(slug, lowerName)));
             Future<Map<String, Object>> reputationsF = pool.submit(() -> optional(() -> blizzard.characterReputations(slug, lowerName)));
@@ -134,7 +134,7 @@ public class CharacterService {
     private static String pickRenderUrl(Map<String, Object> media) {
         List<Map<String, Object>> assets = (List<Map<String, Object>>) media.get("assets");
         if (assets == null) return null;
-        // Prefer the full main-raw render; fall back to main, then avatar.
+        // Prefer the full main-raw render, then fall back to main, then avatar.
         return findAsset(assets, "main-raw")
                 .or(() -> findAsset(assets, "main"))
                 .or(() -> findAsset(assets, "avatar"))
@@ -158,7 +158,7 @@ public class CharacterService {
         }
     }
 
-    /** Raider.IO has its own coverage; a missing profile is not an error for us. */
+    /** Raider.IO has its own coverage, so a missing profile is not an error for us. */
     private Map<String, Object> raiderIoOrEmpty(String slug, String name) {
         try {
             return raiderIo.characterProfile(slug, name);
@@ -201,7 +201,7 @@ public class CharacterService {
     @SuppressWarnings("unchecked")
     private int maxedReputationCount(Map<String, Object> reputations) {
         if (reputations == null || !(reputations.get("reputations") instanceof List<?> reps)) return 0;
-        // Sequential on the request thread: renown caps are memoized (Caffeine), so this
+        // Sequential on the request thread. Renown caps are memoized (Caffeine), so this
         // pays a per-faction game-data call only on a cold cache, and concurrent requests
         // for the same faction share a single load rather than starving a shared pool.
         return (int) reps.stream()

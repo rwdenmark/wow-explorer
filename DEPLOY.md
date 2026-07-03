@@ -8,7 +8,7 @@ one origin.
 - The database is [Neon](https://neon.tech) free serverless Postgres. It stores the
   "Recently viewed" history. The rest is in-memory cache.
 
-Both are free. Expect a **cold start** (~30–60 s) when the app wakes after ~15 min idle.
+Both are free. Expect a **cold start** (~30-60 s) when the app wakes after ~15 min idle.
 That is normal for Render's free tier.
 
 ---
@@ -48,7 +48,7 @@ Flyway creates the `character_lookup` table automatically on first boot (`V1__in
    | `SPRING_DATASOURCE_USERNAME` | Neon user |
    | `SPRING_DATASOURCE_PASSWORD` | Neon password |
 
-   `PORT` and `SPRING_DOCKER_COMPOSE_ENABLED` are handled for you (Render sets `PORT`; the
+   `PORT` and `SPRING_DOCKER_COMPOSE_ENABLED` are handled for you (Render sets `PORT` and the
    Dockerfile disables the local Postgres auto-start).
 5. **Create Web Service.** First build takes a few minutes (Maven + npm). When it's live,
    open the Render URL. The page should load and Search should work.

@@ -6,7 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 @SpringBootTest(properties = {
         "blizzard.client-id=test-id",
         "blizzard.client-secret=test-secret",
-        // H2's PostgreSQL mode doesn't know TIMESTAMPTZ; alias it on connect so the
+        // H2's PostgreSQL mode doesn't know TIMESTAMPTZ, so alias it on connect and the
         // unmodified migration applies (INIT runs before Flyway).
         "spring.datasource.url=jdbc:h2:mem:flyway;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;"
                 + "INIT=CREATE DOMAIN IF NOT EXISTS TIMESTAMPTZ AS TIMESTAMP WITH TIME ZONE",
