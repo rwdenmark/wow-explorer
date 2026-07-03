@@ -6,12 +6,14 @@ import com.wowexplorer.error.NotFoundException;
 import com.wowexplorer.raiderio.RaiderIoClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -23,31 +25,36 @@ import java.util.function.Supplier;
 public class CharacterService {
 
     private static final Logger log = LoggerFactory.getLogger(CharacterService.class);
-    private static final int MAX_LOOKUP_HISTORY = 50;
 
     private final BlizzardClient blizzard;
     private final RaiderIoClient raiderIo;
     private final CharacterLookupRepository lookupRepo;
+    private final LookupRecorder lookupRecorder;
     private final RenderBoundsService renderBounds;
     private final RenownService renown;
 
     public CharacterService(BlizzardClient blizzard,
                             RaiderIoClient raiderIo,
                             CharacterLookupRepository lookupRepo,
+                            LookupRecorder lookupRecorder,
                             RenderBoundsService renderBounds,
                             RenownService renown) {
         this.blizzard = blizzard;
         this.raiderIo = raiderIo;
         this.lookupRepo = lookupRepo;
+        this.lookupRecorder = lookupRecorder;
         this.renderBounds = renderBounds;
         this.renown = renown;
     }
 
-    @Transactional
-    @Cacheable(value = CacheConfig.CHARACTER_CACHE, key = "#realmSlug.toLowerCase() + '/' + #name.toLowerCase()")
+    // Not transactional on purpose. This method spends seconds on remote calls, so the
+    // save and prune live in LookupRecorder where they get their own short transaction.
+    // The controller passes realmSlug and name already trimmed and lowercased, so the
+    // plain cache key below matches the normalized values used everywhere else.
+    @Cacheable(value = CacheConfig.CHARACTER_CACHE, key = "#realmSlug + '/' + #name")
     public CharacterSummary getSummary(String realmSlug, String name) {
-        String slug = realmSlug.toLowerCase();
-        String lowerName = name.toLowerCase();
+        String slug = realmSlug.toLowerCase(Locale.ROOT);
+        String lowerName = name.toLowerCase(Locale.ROOT);
 
         // Fan the independent Blizzard and Raider.IO calls out concurrently on virtual
         // threads so a lookup costs roughly one round-trip instead of the sum of them all.
@@ -62,7 +69,7 @@ public class CharacterService {
             Future<Map<String, Object>> petsF = pool.submit(() -> optional(() -> blizzard.characterPets(slug, lowerName)));
             Future<Map<String, Object>> toysF = pool.submit(() -> optional(() -> blizzard.characterToys(slug, lowerName)));
             Future<Map<String, Object>> reputationsF = pool.submit(() -> optional(() -> blizzard.characterReputations(slug, lowerName)));
-            Future<Map<String, Object>> rioF = pool.submit(() -> raiderIoOrEmpty(slug, name));
+            Future<Map<String, Object>> rioF = pool.submit(() -> raiderIoOrEmpty(slug, lowerName));
 
             profile = get(profileF);
             media = get(mediaF);
@@ -94,16 +101,8 @@ public class CharacterService {
                 renderBounds.analyze(renderUrl)
         );
 
-        lookupRepo.save(new CharacterLookup(slug, lowerName));
-        pruneLookupHistory();
+        lookupRecorder.record(slug, lowerName);
         return summary;
-    }
-
-    private void pruneLookupHistory() {
-        List<Long> cutoff = lookupRepo.findIdsNewestFirst(PageRequest.of(MAX_LOOKUP_HISTORY - 1, 1));
-        if (cutoff != null && !cutoff.isEmpty()) {
-            lookupRepo.deleteByIdLessThan(cutoff.get(0));
-        }
     }
 
     @Transactional(readOnly = true)
@@ -111,9 +110,12 @@ public class CharacterService {
         return lookupRepo.findRecentDistinct(PageRequest.of(0, limit));
     }
 
+    // Evicting the cached summary lets a forgotten character reappear in the recent
+    // list right away on re-search. A cache hit would skip the lookup recording.
     @Transactional
+    @CacheEvict(value = CacheConfig.CHARACTER_CACHE, key = "#realmSlug + '/' + #name")
     public void forgetLookup(String realmSlug, String name) {
-        lookupRepo.deleteAllForCharacter(realmSlug.toLowerCase(), name.toLowerCase());
+        lookupRepo.deleteAllForCharacter(realmSlug.toLowerCase(Locale.ROOT), name.toLowerCase(Locale.ROOT));
     }
 
     @SuppressWarnings("unchecked")
@@ -165,6 +167,12 @@ public class CharacterService {
             return raiderIo.characterProfile(slug, name);
         } catch (NotFoundException nf) {
             log.info("No Raider.IO profile for {}-{}, returning Blizzard-only data", slug, name);
+            return Map.of();
+        } catch (RuntimeException e) {
+            // Raider.IO is decoration on top of the Blizzard data. A rate limit,
+            // timeout, or outage there should degrade the summary, not fail the page.
+            log.warn("Raider.IO lookup failed for {}-{} with {}, returning Blizzard-only data",
+                    slug, name, e.getClass().getSimpleName());
             return Map.of();
         }
     }

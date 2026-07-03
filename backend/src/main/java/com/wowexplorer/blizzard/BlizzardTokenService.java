@@ -49,6 +49,20 @@ public class BlizzardTokenService {
         }
     }
 
+    /**
+     * Drops the cached token so the next call fetches a fresh one. Blizzard can kill
+     * a token before its advertised expiry, so the client calls this after a 401.
+     */
+    public void invalidate() {
+        lock.lock();
+        try {
+            cachedToken = null;
+            expiresAt = Instant.EPOCH;
+        } finally {
+            lock.unlock();
+        }
+    }
+
     private void refresh() {
         log.info("Fetching new Blizzard access token");
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();

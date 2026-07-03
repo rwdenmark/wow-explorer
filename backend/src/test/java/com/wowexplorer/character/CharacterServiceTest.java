@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -24,6 +23,7 @@ class CharacterServiceTest {
     @Mock BlizzardClient blizzard;
     @Mock RaiderIoClient raiderIo;
     @Mock CharacterLookupRepository lookupRepo;
+    @Mock LookupRecorder lookupRecorder;
     @Mock RenderBoundsService renderBounds;
     @Mock RenownService renown;
     @InjectMocks CharacterService service;
@@ -53,7 +53,7 @@ class CharacterServiceTest {
         assertThat(summary.raidProgress()).isEqualTo("8/8 H");
         assertThat(summary.raiderIoScore()).isEqualTo(2450.0);
         assertThat(summary.renderUrl()).isEqualTo("https://render/main-raw.png");
-        verify(lookupRepo).save(any(CharacterLookup.class));
+        verify(lookupRecorder).record("proudmoore", "zeuh");
     }
 
     @Test
@@ -70,6 +70,23 @@ class CharacterServiceTest {
         assertThat(summary.raiderIoScore()).isNull();
         assertThat(summary.raidProgress()).isNull();
         assertThat(summary.itemLevel()).isEqualTo(636);
+    }
+
+    @Test
+    void tolerates_raiderio_outage() {
+        givenBlizzardProfile();
+        givenBlizzardMedia();
+        givenBlizzardAchievements();
+        givenBlizzardMounts();
+        given(raiderIo.characterProfile(anyString(), anyString()))
+                .willThrow(new IllegalStateException("Raider.IO 429"));
+
+        CharacterSummary summary = service.getSummary("proudmoore", "Zeuh");
+
+        assertThat(summary.raiderIoScore()).isNull();
+        assertThat(summary.raidProgress()).isNull();
+        assertThat(summary.itemLevel()).isEqualTo(636);
+        verify(lookupRecorder).record("proudmoore", "zeuh");
     }
 
     private void givenBlizzardProfile() {
@@ -140,7 +157,7 @@ class CharacterServiceTest {
     }
 
     private void givenRaiderIo() {
-        given(raiderIo.characterProfile("proudmoore", "Zeuh")).willReturn(Map.of(
+        given(raiderIo.characterProfile("proudmoore", "zeuh")).willReturn(Map.of(
                 "raid_progression", Map.of(
                         "liberation-of-undermine", Map.of(
                                 "summary", "8/8 H",

@@ -1,7 +1,9 @@
 package com.wowexplorer.character;
 
+import com.wowexplorer.config.CacheConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 
 import javax.imageio.ImageIO;
@@ -26,11 +28,26 @@ public class RenderBoundsService {
 
     private static final Logger log = LoggerFactory.getLogger(RenderBoundsService.class);
     private static final int ALPHA_THRESHOLD = 16; // ignore near-transparent edge pixels
+    private static final int MAX_RENDER_BYTES = 5 * 1024 * 1024; // don't decode absurdly large images
 
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(3))
-            .build();
+    private final HttpClient http;
 
+    public RenderBoundsService() {
+        this(HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3))
+                .build());
+    }
+
+    // Package-private seam so tests can hand in a mocked HTTP client.
+    RenderBoundsService(HttpClient http) {
+        this.http = http;
+    }
+
+    // Renders only change when Blizzard re-renders the character, so successful
+    // results are safe to cache for a day. Failures return null and are not cached,
+    // which keeps the old best-effort retry behavior.
+    @Cacheable(value = CacheConfig.RENDER_BOUNDS_CACHE, key = "#renderUrl",
+            condition = "#renderUrl != null", unless = "#result == null")
     public RenderBounds analyze(String renderUrl) {
         if (renderUrl == null || renderUrl.isBlank()) return null;
         try {
@@ -42,6 +59,11 @@ public class RenderBoundsService {
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() != 200) {
                 log.info("Render fetch for bounds returned {} ({})", response.statusCode(), renderUrl);
+                return null;
+            }
+
+            if (response.body().length > MAX_RENDER_BYTES) {
+                log.info("Render too large to analyze ({} bytes, {})", response.body().length, renderUrl);
                 return null;
             }
 

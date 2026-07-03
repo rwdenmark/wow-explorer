@@ -5,7 +5,7 @@
 # Build context MUST be the repo root (this Dockerfile needs both frontend/ and backend/).
 
 # ---- Stage 1: build the React frontend -> frontend/dist ----
-FROM node:26-alpine AS frontend
+FROM node:20-alpine AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -24,7 +24,7 @@ COPY --from=frontend /app/frontend/dist ./src/main/resources/static
 RUN mvn -B -q clean package -DskipTests
 
 # ---- Stage 3: runtime ----
-FROM eclipse-temurin:25-jre
+FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=backend /app/target/*.jar app.jar
 # Use up to 75% of the container's memory for the heap (tuned for a 512 MB free tier).

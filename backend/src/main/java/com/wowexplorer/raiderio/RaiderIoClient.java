@@ -1,6 +1,7 @@
 package com.wowexplorer.raiderio;
 
 import com.wowexplorer.error.NotFoundException;
+import com.wowexplorer.error.UpstreamUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
@@ -34,9 +35,13 @@ public class RaiderIoClient {
                         .build())
                 .retrieve()
                 .onStatus(HttpStatusCode::is4xxClientError, (req, resp) -> {
-                    if (resp.getStatusCode().value() == 400 || resp.getStatusCode().value() == 404) {
+                    int status = resp.getStatusCode().value();
+                    if (status == 400 || status == 404) {
                         // Raider.IO returns 400 for unknown characters with a JSON body.
                         throw new NotFoundException("Raider.IO has no record for " + realmSlug + "/" + name);
+                    }
+                    if (status == 429) {
+                        throw new UpstreamUnavailableException("Raider.IO is rate limiting requests. Try again in a moment.");
                     }
                     throw new IllegalStateException("Raider.IO " + resp.getStatusCode());
                 })
