@@ -2,6 +2,7 @@ package com.wowexplorer.raiderio;
 
 import com.wowexplorer.error.NotFoundException;
 import com.wowexplorer.error.UpstreamUnavailableException;
+import com.wowexplorer.http.ConnectRetry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
@@ -23,8 +24,15 @@ public class RaiderIoClient {
         this.restClient = raiderIoRestClient;
     }
 
-    @SuppressWarnings("unchecked")
+    // Idempotent GET, so a connect-level failure gets one retry. HTTP error
+    // statuses throw the mapped exceptions below and are never retried.
     public Map<String, Object> characterProfile(String realmSlug, String name) {
+        return ConnectRetry.get("Raider.IO " + realmSlug + "/" + name,
+                () -> doGetProfile(realmSlug, name));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> doGetProfile(String realmSlug, String name) {
         log.debug("Raider.IO GET realm={} name={}", realmSlug, name);
         return restClient.get()
                 .uri(uri -> uri.path("/characters/profile")

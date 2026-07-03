@@ -29,26 +29,24 @@ public class CharacterService {
     private final BlizzardClient blizzard;
     private final RaiderIoClient raiderIo;
     private final CharacterLookupRepository lookupRepo;
-    private final LookupRecorder lookupRecorder;
     private final RenderBoundsService renderBounds;
     private final RenownService renown;
 
     public CharacterService(BlizzardClient blizzard,
                             RaiderIoClient raiderIo,
                             CharacterLookupRepository lookupRepo,
-                            LookupRecorder lookupRecorder,
                             RenderBoundsService renderBounds,
                             RenownService renown) {
         this.blizzard = blizzard;
         this.raiderIo = raiderIo;
         this.lookupRepo = lookupRepo;
-        this.lookupRecorder = lookupRecorder;
         this.renderBounds = renderBounds;
         this.renown = renown;
     }
 
-    // Not transactional on purpose. This method spends seconds on remote calls, so the
-    // save and prune live in LookupRecorder where they get their own short transaction.
+    // Not transactional on purpose. This method spends seconds on remote calls.
+    // Recent-lookup recording lives in the controller, not here. @Cacheable skips
+    // this whole body on a hit, so recording here would miss every cached search.
     // The controller passes realmSlug and name already trimmed and lowercased, so the
     // plain cache key below matches the normalized values used everywhere else.
     @Cacheable(value = CacheConfig.CHARACTER_CACHE, key = "#realmSlug + '/' + #name")
@@ -101,7 +99,6 @@ public class CharacterService {
                 renderBounds.analyze(renderUrl)
         );
 
-        lookupRecorder.record(slug, lowerName);
         return summary;
     }
 
@@ -110,8 +107,8 @@ public class CharacterService {
         return lookupRepo.findRecentDistinct(PageRequest.of(0, limit));
     }
 
-    // Evicting the cached summary lets a forgotten character reappear in the recent
-    // list right away on re-search. A cache hit would skip the lookup recording.
+    // Forgetting also drops the cached summary so a re-search fetches fresh data
+    // instead of serving a copy that can be up to five minutes old.
     @Transactional
     @CacheEvict(value = CacheConfig.CHARACTER_CACHE, key = "#realmSlug + '/' + #name")
     public void forgetLookup(String realmSlug, String name) {
@@ -245,10 +242,14 @@ public class CharacterService {
     private static String raidProgressionSummary(Map<String, Object> rio) {
         Map<String, Object> progression = (Map<String, Object>) rio.get("raid_progression");
         if (progression == null || progression.isEmpty()) return null;
-        // Pick whichever raid has the highest total bosses killed across difficulties.
+        // Raider.IO lists current-expansion raids newest first and Jackson keeps that
+        // JSON order (LinkedHashMap). The newest entry can be an announced-but-unopened
+        // raid with zero kills, so take the first raid with an actual boss kill. That
+        // makes the current tier win even when an older raid has more total kills.
         return progression.values().stream()
                 .map(v -> (Map<String, Object>) v)
-                .max((a, b) -> Integer.compare(totalKills(a), totalKills(b)))
+                .filter(m -> totalKills(m) > 0)
+                .findFirst()
                 .map(m -> (String) m.get("summary"))
                 .orElse(null);
     }

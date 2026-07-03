@@ -92,7 +92,7 @@ The backend exchanges your Client ID + Secret for a Battle.net OAuth access toke
 
 - Character: Name Realm
 - Item Level (equipped)
-- Raid Progress (Raider.IO summary for the raid with the most recorded kills, e.g. `8/8 H`)
+- Raid Progress (Raider.IO summary for the current tier, the newest raid the character has actually killed a boss in, e.g. `8/8 H`)
 - Raider IO (current-season Mythic+ overall score)
 - Achievements (total points)
 - Maxed Reputations
@@ -115,16 +115,19 @@ The page keeps a recently-viewed list backed by Postgres.
 
 ## Cache + rate limit notes
 
-Blizzard allows 100 req/sec and 36 000 req/hour per Client ID. Caffeine fronts every call so repeated lookups stay free. If you start running batch jobs against this, watch the rate ceiling and add Resilience4j retries.
+Blizzard allows 100 req/sec and 36 000 req/hour per Client ID. Caffeine fronts every call so repeated lookups stay free. Idempotent GETs to Blizzard and Raider.IO retry exactly once on connect-level failures (timeouts, dropped connections), never on HTTP error statuses.
 
 ## Tests
 
 ```bash
 cd backend
 mvn test
+
+cd ../frontend
+npm test
 ```
 
-`CharacterServiceTest` mocks `BlizzardClient` and `RaiderIoClient` and asserts the summary is assembled correctly, including the Raider.IO-missing fallback.
+`CharacterServiceTest` mocks `BlizzardClient` and `RaiderIoClient` and asserts the summary is assembled correctly, including the Raider.IO-missing fallback. Frontend tests run on Vitest with Testing Library (jsdom).
 
 ## Deploying
 

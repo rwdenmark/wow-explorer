@@ -3,6 +3,7 @@ package com.wowexplorer.blizzard;
 import com.wowexplorer.config.BlizzardProperties;
 import com.wowexplorer.error.NotFoundException;
 import com.wowexplorer.error.UpstreamUnavailableException;
+import com.wowexplorer.http.ConnectRetry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -78,15 +79,17 @@ public class BlizzardClient {
         return get("/data/wow/reputation-faction/" + factionId, props.staticNamespace());
     }
 
+    // Every call here is an idempotent GET, so ConnectRetry gives each attempt one
+    // retry when the connection itself fails. HTTP error statuses are never retried.
     private Map<String, Object> get(String path, String namespace) {
         try {
-            return doGet(path, namespace);
+            return ConnectRetry.get(path, () -> doGet(path, namespace));
         } catch (UnauthorizedException first) {
             // Blizzard sometimes rejects a token before its advertised expiry.
             // Drop the cached one and retry the request once with a fresh token.
             log.warn("Blizzard 401 on {}, refreshing token and retrying once", path);
             tokenService.invalidate();
-            return doGet(path, namespace);
+            return ConnectRetry.get(path, () -> doGet(path, namespace));
         }
     }
 

@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
@@ -61,5 +62,30 @@ class RaiderIoClientTest {
         Map<String, Object> profile = client.characterProfile("proudmoore", "zeuh");
 
         assertThat(profile).containsEntry("name", "Zeuh");
+    }
+
+    @Test
+    void retriesOnceOnConnectFailure() {
+        server.expect(requestTo(startsWith(PROFILE_URL)))
+                .andRespond(withException(new java.net.SocketTimeoutException("read timed out")));
+        server.expect(requestTo(startsWith(PROFILE_URL)))
+                .andRespond(withSuccess("{\"name\":\"Zeuh\"}", MediaType.APPLICATION_JSON));
+
+        Map<String, Object> profile = client.characterProfile("proudmoore", "zeuh");
+
+        assertThat(profile).containsEntry("name", "Zeuh");
+        server.verify();
+    }
+
+    // One expectation only. A retry on an HTTP error status would trip the mock
+    // server with an unexpected second request.
+    @Test
+    void doesNotRetryHttpErrorStatuses() {
+        server.expect(requestTo(startsWith(PROFILE_URL)))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThatThrownBy(() -> client.characterProfile("proudmoore", "zeuh"))
+                .isInstanceOf(NotFoundException.class);
+        server.verify();
     }
 }

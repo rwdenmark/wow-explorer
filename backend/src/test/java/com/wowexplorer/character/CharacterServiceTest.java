@@ -9,13 +9,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class CharacterServiceTest {
@@ -23,7 +23,6 @@ class CharacterServiceTest {
     @Mock BlizzardClient blizzard;
     @Mock RaiderIoClient raiderIo;
     @Mock CharacterLookupRepository lookupRepo;
-    @Mock LookupRecorder lookupRecorder;
     @Mock RenderBoundsService renderBounds;
     @Mock RenownService renown;
     @InjectMocks CharacterService service;
@@ -53,7 +52,62 @@ class CharacterServiceTest {
         assertThat(summary.raidProgress()).isEqualTo("8/8 H");
         assertThat(summary.raiderIoScore()).isEqualTo(2450.0);
         assertThat(summary.renderUrl()).isEqualTo("https://render/main-raw.png");
-        verify(lookupRecorder).record("proudmoore", "zeuh");
+    }
+
+    @Test
+    void currentTierWinsOverOlderRaidWithMoreKills() {
+        givenBlizzardProfile();
+        givenBlizzardMedia();
+        givenBlizzardAchievements();
+        givenBlizzardMounts();
+        // Raider.IO orders raid_progression newest first. The newest entry here is an
+        // announced raid with zero kills, then the current tier, then an old farm raid
+        // with far more kills. The summary must come from the current tier.
+        Map<String, Object> progression = new LinkedHashMap<>();
+        progression.put("the-venomous-abyss", Map.of(
+                "summary", "",
+                "normal_bosses_killed", 0,
+                "heroic_bosses_killed", 0,
+                "mythic_bosses_killed", 0
+        ));
+        progression.put("sporefall", Map.of(
+                "summary", "1/1 H",
+                "normal_bosses_killed", 0,
+                "heroic_bosses_killed", 1,
+                "mythic_bosses_killed", 0
+        ));
+        progression.put("liberation-of-undermine", Map.of(
+                "summary", "8/8 M",
+                "normal_bosses_killed", 8,
+                "heroic_bosses_killed", 8,
+                "mythic_bosses_killed", 8
+        ));
+        given(raiderIo.characterProfile("proudmoore", "zeuh"))
+                .willReturn(Map.of("raid_progression", progression));
+
+        CharacterSummary summary = service.getSummary("proudmoore", "Zeuh");
+
+        assertThat(summary.raidProgress()).isEqualTo("1/1 H");
+    }
+
+    @Test
+    void raidProgressIsNullWhenNoRaidHasKills() {
+        givenBlizzardProfile();
+        givenBlizzardMedia();
+        givenBlizzardAchievements();
+        givenBlizzardMounts();
+        given(raiderIo.characterProfile("proudmoore", "zeuh")).willReturn(Map.of(
+                "raid_progression", Map.of("the-venomous-abyss", Map.of(
+                        "summary", "",
+                        "normal_bosses_killed", 0,
+                        "heroic_bosses_killed", 0,
+                        "mythic_bosses_killed", 0
+                ))
+        ));
+
+        CharacterSummary summary = service.getSummary("proudmoore", "Zeuh");
+
+        assertThat(summary.raidProgress()).isNull();
     }
 
     @Test
@@ -86,7 +140,6 @@ class CharacterServiceTest {
         assertThat(summary.raiderIoScore()).isNull();
         assertThat(summary.raidProgress()).isNull();
         assertThat(summary.itemLevel()).isEqualTo(636);
-        verify(lookupRecorder).record("proudmoore", "zeuh");
     }
 
     private void givenBlizzardProfile() {

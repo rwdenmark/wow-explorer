@@ -20,9 +20,11 @@ public class CharacterController {
     private static final int MAX_RECENT_LIMIT = 100;
 
     private final CharacterService characterService;
+    private final LookupRecorder lookupRecorder;
 
-    public CharacterController(CharacterService characterService) {
+    public CharacterController(CharacterService characterService, LookupRecorder lookupRecorder) {
         this.characterService = characterService;
+        this.lookupRecorder = lookupRecorder;
     }
 
     @GetMapping("/recent")
@@ -42,7 +44,14 @@ public class CharacterController {
     @GetMapping("/{realmSlug}/{name}")
     public CharacterSummary getCharacter(@PathVariable String realmSlug,
                                          @PathVariable String name) {
-        return characterService.getSummary(normalize(realmSlug, "realm"), normalize(name, "name"));
+        String slug = normalize(realmSlug, "realm");
+        String charName = normalize(name, "name");
+        CharacterSummary summary = characterService.getSummary(slug, charName);
+        // Recording lives here instead of inside getSummary. @Cacheable skips the
+        // service method body on a hit, so recording there missed cached searches.
+        // Here every successful lookup bumps the recent list, cached or not.
+        lookupRecorder.record(slug, charName);
+        return summary;
     }
 
     /**

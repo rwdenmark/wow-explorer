@@ -19,11 +19,19 @@ export default function App() {
   const [recent, setRecent] = useState<RecentCharacter[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [realmsError, setRealmsError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Realm failures get their own state. The default-character auto-load clears
+  // the lookup error, so sharing one state let it wipe the realms message.
+  function loadRealms() {
+    setRealmsError(null);
     fetchRealms()
       .then(setRealms)
-      .catch(err => setError(`Failed to load realms: ${err.message}`));
+      .catch(err => setRealmsError(err instanceof Error ? err.message : String(err)));
+  }
+
+  useEffect(() => {
+    loadRealms();
     // Auto-load the default character so the page isn't blank on first load.
     void loadCharacter(DEFAULT_REALM, DEFAULT_NAME);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,22 +98,37 @@ export default function App() {
           <span className="block text-xs uppercase tracking-wide text-zinc-400 mb-1">
             Realm
           </span>
-          <select
-            value={realmSlug}
-            onChange={e => setRealmSlug(e.target.value)}
-            className="w-full px-3 py-2 rounded bg-wow-frame border border-zinc-700 focus:border-wow-gold focus:outline-none"
-          >
-            {realms.length === 0 && <option value={DEFAULT_REALM}>Loading realms…</option>}
-            {realms.map(r => (
-              <option key={r.slug} value={r.slug}>{r.name}</option>
-            ))}
-          </select>
+          {realmsError ? (
+            <div className="flex items-center gap-2 px-3 py-2 rounded bg-red-900/40 border border-red-700 text-red-100 text-sm">
+              <span className="flex-1">Failed to load realms.</span>
+              <button
+                type="button"
+                aria-label="Retry loading realms"
+                onClick={loadRealms}
+                className="font-semibold underline hover:text-wow-gold"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <select
+              value={realmSlug}
+              onChange={e => setRealmSlug(e.target.value)}
+              className="w-full px-3 py-2 rounded bg-wow-frame border border-zinc-700 focus:border-wow-gold focus:outline-none"
+            >
+              {realms.length === 0 && <option value={DEFAULT_REALM}>Loading realms…</option>}
+              {realms.map(r => (
+                <option key={r.slug} value={r.slug}>{r.name}</option>
+              ))}
+            </select>
+          )}
         </label>
 
+        {/* min-w fits the wider Loading label so the swap never shifts the inputs. */}
         <button
           type="submit"
           disabled={loading}
-          className="px-5 py-2 rounded bg-wow-gold text-black font-semibold disabled:opacity-50"
+          className="px-5 py-2 min-w-[120px] rounded bg-wow-gold text-black font-semibold disabled:opacity-50"
         >
           {loading ? "Loading…" : "Search"}
         </button>
