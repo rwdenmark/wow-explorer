@@ -20,7 +20,7 @@ public class CacheConfig {
         manager.setCaffeine(Caffeine.newBuilder()
                 .expireAfterWrite(Duration.ofMinutes(5))
                 .maximumSize(1_000));
-        // Realm list rarely changes — override its TTL.
+        // The realm list rarely changes, so override its TTL.
         manager.registerCustomCache(REALMS_CACHE, Caffeine.newBuilder()
                 .expireAfterWrite(Duration.ofHours(24))
                 .maximumSize(10)

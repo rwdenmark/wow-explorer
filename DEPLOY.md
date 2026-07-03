@@ -1,15 +1,15 @@
 # Deploying for free (Render + Neon)
 
-This app deploys as a **single service**: the `Dockerfile` builds the React SPA, bakes it
+This app deploys as a **single service**. The `Dockerfile` builds the React SPA, bakes it
 into the Spring Boot jar, and Spring serves both the UI (`/`) and the API (`/api/**`) from
-one origin. Hosting plan:
+one origin.
 
-- **App** → [Render](https://render.com) free Web Service (Docker).
-- **Database** → [Neon](https://neon.tech) free serverless Postgres (stores the
-  "Recently viewed" history; the rest is in-memory cache).
+- The app runs on a [Render](https://render.com) free Web Service (Docker).
+- The database is [Neon](https://neon.tech) free serverless Postgres. It stores the
+  "Recently viewed" history. The rest is in-memory cache.
 
-Both are free. Expect a **cold start** (~30–60 s) when the app wakes after ~15 min idle —
-normal for Render's free tier.
+Both are free. Expect a **cold start** (~30–60 s) when the app wakes after ~15 min idle.
+That is normal for Render's free tier.
 
 ---
 
@@ -35,7 +35,7 @@ Flyway creates the `character_lookup` table automatically on first boot (`V1__in
 3. Settings:
    - **Runtime:** Docker
    - **Dockerfile Path:** `./Dockerfile`
-   - **Docker Build Context Directory:** `.` (repo root — the build needs both `frontend/`
+   - **Docker Build Context Directory:** `.` (repo root, the build needs both `frontend/`
      and `backend/`)
    - **Instance Type:** Free
 4. Add **Environment Variables** (Render → Environment):
@@ -51,25 +51,25 @@ Flyway creates the `character_lookup` table automatically on first boot (`V1__in
    `PORT` and `SPRING_DOCKER_COMPOSE_ENABLED` are handled for you (Render sets `PORT`; the
    Dockerfile disables the local Postgres auto-start).
 5. **Create Web Service.** First build takes a few minutes (Maven + npm). When it's live,
-   open the Render URL — the page should load and Search should work.
+   open the Render URL. The page should load and Search should work.
 
 ## 3. Restrict the Battle.net app (optional but recommended)
 
 In the [Battle.net developer portal](https://develop.battle.net), the Client Credentials
 grant doesn't use redirect URLs, so there's nothing to whitelist. Just keep the secret in
-Render's env vars — never commit it.
+Render's env vars and never commit it.
 
 ---
 
 ## Notes & limits
 
-- **Cold starts:** free Render services sleep after ~15 min idle. The first request after
-  that waits for the JVM to boot. To keep it warm you'd need a paid instance or an external
-  pinger (against Render's free-tier terms if abused — fine for occasional use).
-- **Memory:** the free instance is 512 MB; the Dockerfile caps the heap at 75% of that.
-- **Neon free tier:** ~0.5 GB storage and autosuspend on idle — plenty for a lookup log.
-- **Rotating the Battle.net secret:** if your secret has ever been shared or committed,
-  regenerate it in the Battle.net portal and update the Render env var.
+- Free Render services sleep after ~15 min idle, so expect cold starts. The first request
+  after that waits for the JVM to boot. To keep it warm you'd need a paid instance or an
+  external pinger (against Render's free-tier terms if abused, fine for occasional use).
+- The free instance has 512 MB of memory. The Dockerfile caps the heap at 75% of that.
+- Neon's free tier gives ~0.5 GB storage and autosuspends on idle, plenty for a lookup log.
+- If your Battle.net secret has ever been shared or committed, regenerate it in the
+  Battle.net portal and update the Render env var.
 
 ## Updating
 

@@ -279,7 +279,7 @@ function CharacterRender({ character }: { character: CharacterSummary }) {
 
   const bounds = character.renderBounds;
   if (!bounds || bounds.height <= 0) {
-    // No measured bounds — fall back to a contained, centered render.
+    // No measured bounds, so fall back to a contained, centered render.
     return (
       <img
         src={character.renderUrl}

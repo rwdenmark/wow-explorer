@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
-/** Current-season Mythic+ score and raid progression — fields Blizzard's API doesn't expose cleanly. */
+/** Current-season Mythic+ score and raid progression, fields Blizzard's API doesn't expose cleanly. */
 @Component
 public class RaiderIoClient {
 

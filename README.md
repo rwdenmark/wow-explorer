@@ -3,7 +3,7 @@
 [![Backend CI](https://github.com/rwdenmark/wow-explorer/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/rwdenmark/wow-explorer/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/rwdenmark/wow-explorer/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/rwdenmark/wow-explorer/actions/workflows/frontend-ci.yml)
 
-Local WoW character explorer. Spring Boot backend pulls from the Battle.net (Blizzard) API and Raider.IO; React frontend renders a single page with a name input, a US realm dropdown, and a character summary card with the official character render.
+Local WoW character explorer. The Spring Boot backend pulls from the Battle.net (Blizzard) API and Raider.IO. The React frontend renders a single page with a name input, a US realm dropdown, and a character summary card with the official character render.
 
 ## Stack
 
@@ -27,15 +27,15 @@ wow-explorer/
 
 The Maven project lives in `backend/`, not at the repo root. If you open the **root**
 `wow-explorer/` folder, IntelliJ creates a bare generic module and never imports
-`backend/pom.xml` — so no dependencies are on the classpath, symbols don't resolve, and the
+`backend/pom.xml`, so no dependencies are on the classpath, symbols don't resolve, and the
 editor shows methods/classes/variables in plain white (only keywords/strings get colored).
 You may also see a "Cannot load N facets" error.
 
 Fix it one of two ways:
 
-- **Monorepo (keeps `frontend/` visible):** right-click `backend/pom.xml` in the Project tree
+- Monorepo, keeps `frontend/` visible. Right-click `backend/pom.xml` in the Project tree
   → **Add as Maven Project**.
-- **Backend only:** open IntelliJ directly on `backend/pom.xml` → **Open as Project**.
+- Backend only. Open IntelliJ directly on `backend/pom.xml` → **Open as Project**.
 
 Verify under **Project Structure → Modules**: you should see `wow-explorer-backend` with
 libraries attached, not an empty module.
@@ -49,10 +49,10 @@ libraries attached, not an empty module.
 
 ## Run it
 
-First time only: copy `.env.example` to `.env` and fill in your Battle.net Client ID + Secret.
+First time only, copy `.env.example` to `.env` and fill in your Battle.net Client ID + Secret.
 
-The backend starts Postgres for you: on startup it runs `docker compose up`, waits for the
-healthcheck, loads `.env`, and connects — via Spring Boot's docker-compose support
+The backend starts Postgres for you. On startup it runs `docker compose up`, waits for the
+healthcheck, loads `.env`, and connects, via Spring Boot's docker-compose support
 (`spring-boot-docker-compose`) plus `spring.config.import` of the repo-root `.env`. So you
 do **not** need a separate `docker compose up -d` or to export `.env` by hand.
 
@@ -63,13 +63,13 @@ do **not** need a separate `docker compose up -d` or to export `.env` by hand.
 ```
 
 Brings up Postgres, the backend (`mvn spring-boot:run`), and the frontend, each in its own
-window. Flags: `-SkipFrontend`, `-SkipBackend`.
+window. Flags are `-SkipFrontend` and `-SkipBackend`.
 
 **Or run the pieces yourself:**
 
 ```bash
-# Backend — from your IDE (run WowExplorerApplication) or the CLI.
-# Postgres + .env are handled automatically; Docker Desktop must be running.
+# Backend, from your IDE (run WowExplorerApplication) or the CLI.
+# Postgres + .env are handled automatically. Docker Desktop must be running.
 cd backend
 mvn spring-boot:run
 
@@ -92,18 +92,26 @@ The backend exchanges your Client ID + Secret for a Battle.net OAuth access toke
 
 - Character: Name Realm
 - Item Level (equipped)
-- Raid Progress (current-tier summary from Raider.IO, e.g. `8/8 H`)
+- Raid Progress (Raider.IO summary for the raid with the most recorded kills, e.g. `8/8 H`)
 - Raider IO (current-season Mythic+ overall score)
 - Achievements (total points)
+- Maxed Reputations
 - Total Mounts
+- Total Pets
+- Total Toys
 - Official Blizzard render image (the high-res `main-raw` asset)
 
 If Raider.IO has no profile for the character (common for low-played characters), the page falls back to Blizzard-only data and shows `—` for the two Raider.IO fields.
 
 ## API endpoints
 
-- `GET /api/realms` — sorted list of US realms (`{slug, name}`). Cached 24 h.
-- `GET /api/characters/{realmSlug}/{name}` — `CharacterSummary` JSON. Cached 5 min per character.
+- `GET /api/realms` returns the sorted list of US realms (`{slug, name}`). Cached 24 h.
+- `GET /api/characters/{realmSlug}/{name}` returns `CharacterSummary` JSON. Cached 5 min per character.
+- `GET /api/characters/recent` returns the most recently viewed characters.
+- `DELETE /api/characters/recent/{realmSlug}/{name}` removes one entry from that list.
+- `GET /api/health` is a liveness probe that also warms the database in the background.
+
+The page keeps a recently-viewed list backed by Postgres.
 
 ## Cache + rate limit notes
 
