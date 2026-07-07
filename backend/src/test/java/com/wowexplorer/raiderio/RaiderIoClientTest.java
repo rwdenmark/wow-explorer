@@ -12,6 +12,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -24,7 +25,7 @@ class RaiderIoClientTest {
 
     private final RestClient.Builder builder = RestClient.builder().baseUrl("https://raider.test/api/v1");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-    private final RaiderIoClient client = new RaiderIoClient(builder.build());
+    private final RaiderIoClient client = new RaiderIoClient(builder.build(), "us");
 
     @Test
     void maps400ToNotFound() {
@@ -52,6 +53,20 @@ class RaiderIoClientTest {
 
         assertThatThrownBy(() -> client.characterProfile("proudmoore", "zeuh"))
                 .isInstanceOf(UpstreamUnavailableException.class);
+    }
+
+    @Test
+    void usesTheConfiguredRegion() {
+        RestClient.Builder euBuilder = RestClient.builder().baseUrl("https://raider.test/api/v1");
+        MockRestServiceServer euServer = MockRestServiceServer.bindTo(euBuilder).build();
+        RaiderIoClient euClient = new RaiderIoClient(euBuilder.build(), "eu");
+        euServer.expect(requestTo(containsString("region=eu")))
+                .andRespond(withSuccess("{\"name\":\"Zeuh\"}", MediaType.APPLICATION_JSON));
+
+        Map<String, Object> profile = euClient.characterProfile("silvermoon", "zeuh");
+
+        assertThat(profile).containsEntry("name", "Zeuh");
+        euServer.verify();
     }
 
     @Test

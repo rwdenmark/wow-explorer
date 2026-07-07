@@ -28,8 +28,8 @@ public class BlizzardTokenService {
     private volatile String cachedToken;
     private volatile Instant expiresAt = Instant.EPOCH;
 
-    public BlizzardTokenService(RestClient blizzardOauthClient, BlizzardProperties props) {
-        this.oauthClient = blizzardOauthClient;
+    public BlizzardTokenService(RestClient blizzardOauthRestClient, BlizzardProperties props) {
+        this.oauthClient = blizzardOauthRestClient;
         this.props = props;
     }
 

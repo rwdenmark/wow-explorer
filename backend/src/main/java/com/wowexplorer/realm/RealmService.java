@@ -19,7 +19,8 @@ public class RealmService {
     }
 
     @SuppressWarnings("unchecked")
-    @Cacheable(CacheConfig.REALMS_CACHE)
+    // sync = true so concurrent first requests share one realm-index fetch.
+    @Cacheable(value = CacheConfig.REALMS_CACHE, sync = true)
     public List<Realm> listRealms() {
         Map<String, Object> response = blizzard.realmIndex();
         List<Map<String, Object>> realms = (List<Map<String, Object>>) response.get("realms");

@@ -71,6 +71,14 @@ Render's env vars and never commit it.
 - If your Battle.net secret has ever been shared or committed, regenerate it in the
   Battle.net portal and update the Render env var.
 
+## Local box (Tailscale Funnel)
+
+The app also runs on a home Linux box exposed through Tailscale Funnel at
+`https://rdenmark.savannah-luma.ts.net`. There it listens on port 8081 with
+`APP_BASE_PATH=/wow` so it serves under a subpath behind the funnel proxy. The health
+endpoint's CORS list in `HealthController` includes that origin so the warm-up pinger
+can poll either deployment.
+
 ## Updating
 
 Push to the deployed branch → Render rebuilds and redeploys automatically.

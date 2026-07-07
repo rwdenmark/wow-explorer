@@ -47,9 +47,7 @@ public class CharacterController {
         String slug = normalize(realmSlug, "realm");
         String charName = normalize(name, "name");
         CharacterSummary summary = characterService.getSummary(slug, charName);
-        // Recording lives here instead of inside getSummary. @Cacheable skips the
-        // service method body on a hit, so recording there missed cached searches.
-        // Here every successful lookup bumps the recent list, cached or not.
+        // Recording lives here so cache hits still count. See the note on getSummary.
         lookupRecorder.record(slug, charName);
         return summary;
     }

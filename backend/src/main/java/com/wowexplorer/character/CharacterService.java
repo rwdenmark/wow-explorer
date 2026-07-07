@@ -49,7 +49,9 @@ public class CharacterService {
     // this whole body on a hit, so recording here would miss every cached search.
     // The controller passes realmSlug and name already trimmed and lowercased, so the
     // plain cache key below matches the normalized values used everywhere else.
-    @Cacheable(value = CacheConfig.CHARACTER_CACHE, key = "#realmSlug + '/' + #name")
+    // sync = true collapses concurrent identical lookups into one load, so a stampede
+    // on the same character costs one fan-out of upstream calls instead of one each.
+    @Cacheable(value = CacheConfig.CHARACTER_CACHE, key = "#realmSlug + '/' + #name", sync = true)
     public CharacterSummary getSummary(String realmSlug, String name) {
         String slug = realmSlug.toLowerCase(Locale.ROOT);
         String lowerName = name.toLowerCase(Locale.ROOT);

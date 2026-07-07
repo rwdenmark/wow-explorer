@@ -3,10 +3,30 @@ import type { CharacterSummary, Realm, RecentCharacter } from "./types";
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`${res.status} ${res.statusText}${body ? ` - ${body}` : ""}`);
+    throw new Error(await errorMessage(res));
   }
   return res.json() as Promise<T>;
+}
+
+// The backend's error body is JSON with a human-readable "message" field. Show
+// that instead of dumping the raw body into the error banner. Anything else
+// (proxy HTML, empty body) falls back to a generic line.
+async function errorMessage(res: Response): Promise<string> {
+  try {
+    const body: unknown = await res.json();
+    if (
+      body &&
+      typeof body === "object" &&
+      "message" in body &&
+      typeof body.message === "string" &&
+      body.message
+    ) {
+      return body.message;
+    }
+  } catch {
+    // Not JSON. Use the fallback below.
+  }
+  return `Request failed (${res.status} ${res.statusText})`;
 }
 
 export const fetchRealms = () => getJson<Realm[]>("api/realms");

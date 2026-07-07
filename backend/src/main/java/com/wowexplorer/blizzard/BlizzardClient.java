@@ -28,10 +28,10 @@ public class BlizzardClient {
     private final BlizzardTokenService tokenService;
     private final BlizzardProperties props;
 
-    public BlizzardClient(RestClient blizzardApiClient,
+    public BlizzardClient(RestClient blizzardApiRestClient,
                           BlizzardTokenService tokenService,
                           BlizzardProperties props) {
-        this.apiClient = blizzardApiClient;
+        this.apiClient = blizzardApiRestClient;
         this.tokenService = tokenService;
         this.props = props;
     }
@@ -41,36 +41,36 @@ public class BlizzardClient {
     }
 
     public Map<String, Object> characterProfile(String realmSlug, String name) {
-        return get("/profile/wow/character/" + realmSlug + "/" + name, props.profileNamespace());
+        return profileResource(realmSlug, name, "");
     }
 
     public Map<String, Object> characterMedia(String realmSlug, String name) {
-        return get("/profile/wow/character/" + realmSlug + "/" + name + "/character-media",
-                props.profileNamespace());
+        return profileResource(realmSlug, name, "/character-media");
     }
 
     public Map<String, Object> characterAchievements(String realmSlug, String name) {
-        return get("/profile/wow/character/" + realmSlug + "/" + name + "/achievements",
-                props.profileNamespace());
+        return profileResource(realmSlug, name, "/achievements");
     }
 
     public Map<String, Object> characterMounts(String realmSlug, String name) {
-        return get("/profile/wow/character/" + realmSlug + "/" + name + "/collections/mounts",
-                props.profileNamespace());
+        return profileResource(realmSlug, name, "/collections/mounts");
     }
 
     public Map<String, Object> characterPets(String realmSlug, String name) {
-        return get("/profile/wow/character/" + realmSlug + "/" + name + "/collections/pets",
-                props.profileNamespace());
+        return profileResource(realmSlug, name, "/collections/pets");
     }
 
     public Map<String, Object> characterToys(String realmSlug, String name) {
-        return get("/profile/wow/character/" + realmSlug + "/" + name + "/collections/toys",
-                props.profileNamespace());
+        return profileResource(realmSlug, name, "/collections/toys");
     }
 
     public Map<String, Object> characterReputations(String realmSlug, String name) {
-        return get("/profile/wow/character/" + realmSlug + "/" + name + "/reputations",
+        return profileResource(realmSlug, name, "/reputations");
+    }
+
+    /** One place builds every character-profile path. Callers stay one line each. */
+    private Map<String, Object> profileResource(String realmSlug, String name, String suffix) {
+        return get("/profile/wow/character/" + realmSlug + "/" + name + suffix,
                 props.profileNamespace());
     }
 

@@ -5,6 +5,7 @@ import com.wowexplorer.error.UpstreamUnavailableException;
 import com.wowexplorer.http.ConnectRetry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -19,9 +20,12 @@ public class RaiderIoClient {
     private static final String FIELDS = "mythic_plus_scores_by_season:current,raid_progression";
 
     private final RestClient restClient;
+    private final String region;
 
-    public RaiderIoClient(RestClient raiderIoRestClient) {
+    public RaiderIoClient(RestClient raiderIoRestClient,
+                          @Value("${raiderio.region:us}") String region) {
         this.restClient = raiderIoRestClient;
+        this.region = region;
     }
 
     // Idempotent GET, so a connect-level failure gets one retry. HTTP error
@@ -36,7 +40,7 @@ public class RaiderIoClient {
         log.debug("Raider.IO GET realm={} name={}", realmSlug, name);
         return restClient.get()
                 .uri(uri -> uri.path("/characters/profile")
-                        .queryParam("region", "us")
+                        .queryParam("region", region)
                         .queryParam("realm", realmSlug)
                         .queryParam("name", name)
                         .queryParam("fields", FIELDS)

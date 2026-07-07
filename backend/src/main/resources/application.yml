@@ -42,6 +42,8 @@ blizzard:
 
 raiderio:
   base-url: https://raider.io/api/v1
+  # Keep this in step with blizzard.region above so both APIs describe the same character.
+  region: us
 
 logging:
   level:

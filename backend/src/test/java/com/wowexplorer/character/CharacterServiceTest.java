@@ -111,7 +111,7 @@ class CharacterServiceTest {
     }
 
     @Test
-    void tolerates_missing_raiderio_profile() {
+    void toleratesMissingRaiderIoProfile() {
         givenBlizzardProfile();
         givenBlizzardMedia();
         givenBlizzardAchievements();
@@ -127,7 +127,7 @@ class CharacterServiceTest {
     }
 
     @Test
-    void tolerates_raiderio_outage() {
+    void toleratesRaiderIoOutage() {
         givenBlizzardProfile();
         givenBlizzardMedia();
         givenBlizzardAchievements();

@@ -42,11 +42,16 @@ export default function App() {
     if (!trimmed) return;
     setLoading(true);
     setError(null);
+    // Reflect the submitted query in the input right away (a no-op for form submits,
+    // fills the input for recent-list clicks and the auto-load).
+    setName(charName);
     try {
       const result = await fetchCharacter(slug, trimmed);
       setCharacter(result);
       setRealmSlug(slug);
-      setName(result.name);
+      // Canonicalize to the API's casing, but only if the user hasn't typed a new
+      // query while this one was in flight. Their in-progress input wins.
+      setName(current => (current === charName ? result.name : current));
       setRecent(await fetchRecent());
     } catch (err) {
       setCharacter(null);
@@ -168,7 +173,7 @@ function RecentlyViewed({
   onSelect: (slug: string, name: string) => void;
   onForget: (slug: string, name: string) => void;
 }) {
-  // The character we're viewing is excluded; show the next 5 distinct ones.
+  // The character we're viewing is excluded. Show the next 5 distinct ones.
   const items = recent
     .filter(
       r =>
@@ -228,7 +233,7 @@ function CharacterCard({ character }: { character: CharacterSummary }) {
         <div className="space-y-2">
           <Row label="Item Level" value={character.itemLevel} />
           <Row label="Raid Progress" value={character.raidProgress || "—"} />
-          <Row label="Raider IO" value={character.raiderIoScore ? character.raiderIoScore.toFixed(1) : "—"} />
+          <Row label="Raider.IO" value={character.raiderIoScore ? character.raiderIoScore.toFixed(1) : "—"} />
         </div>
 
         <h2 className="text-lg font-bold text-wow-gold mt-6 mb-4">Statistics</h2>

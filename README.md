@@ -25,20 +25,8 @@ wow-explorer/
 
 ## IDE setup (IntelliJ)
 
-The Maven project lives in `backend/`, not at the repo root. If you open the **root**
-`wow-explorer/` folder, IntelliJ creates a bare generic module and never imports
-`backend/pom.xml`, so no dependencies are on the classpath, symbols don't resolve, and the
-editor shows methods/classes/variables in plain white (only keywords/strings get colored).
-You may also see a "Cannot load N facets" error.
-
-Fix it one of two ways:
-
-- Monorepo, keeps `frontend/` visible. Right-click `backend/pom.xml` in the Project tree
-  → **Add as Maven Project**.
-- Backend only. Open IntelliJ directly on `backend/pom.xml` → **Open as Project**.
-
-Verify under **Project Structure → Modules**. You should see `wow-explorer-backend` with
-libraries attached, not an empty module.
+The Maven project lives in `backend/`, not at the repo root. Open `backend/pom.xml` as a
+Maven project, or right-click it and pick **Add as Maven Project** if the IDE misreads the repo.
 
 ## Prereqs
 
@@ -94,7 +82,7 @@ The backend exchanges your Client ID + Secret for a Battle.net OAuth access toke
 
 - Item Level (equipped)
 - Raid Progress (Raider.IO summary for the current tier, the newest raid the character has actually killed a boss in, e.g. `8/8 H`)
-- Raider IO (current-season Mythic+ overall score)
+- Raider.IO (current-season Mythic+ overall score)
 - Achievements (total points)
 - Maxed Reputations
 - Total Mounts

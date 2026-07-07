@@ -26,9 +26,8 @@ class CharacterControllerTest {
         verify(characterService).getSummary("proudmoore", "zeuh");
     }
 
-    // Recording moved out of the cacheable service method, so the controller is the
-    // one place that bumps the recent list. Every successful lookup records, cache
-    // hit or not, because the controller runs on both.
+    // Recording lives in the controller so cache hits still count. See the note on
+    // CharacterService.getSummary.
     @Test
     void recordsEverySuccessfulLookup() {
         controller.getCharacter("Proudmoore", "Zeuh");

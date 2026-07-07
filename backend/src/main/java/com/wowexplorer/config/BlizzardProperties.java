@@ -22,4 +22,16 @@ public record BlizzardProperties(
     public String staticNamespace() {
         return "static-" + region;
     }
+
+    /** Masks the client secret so accidental logging of this record never leaks it. */
+    @Override
+    public String toString() {
+        return "BlizzardProperties[clientId=" + clientId
+                + ", clientSecret=****"
+                + ", region=" + region
+                + ", locale=" + locale
+                + ", oauthBaseUrl=" + oauthBaseUrl
+                + ", apiBaseUrl=" + apiBaseUrl
+                + "]";
+    }
 }

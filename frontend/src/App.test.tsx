@@ -67,6 +67,38 @@ describe("App", () => {
     expect(screen.queryByText("Failed to load realms.")).toBeNull();
   });
 
+  it("does not clobber input typed while a lookup is in flight", async () => {
+    let finish!: (value: CharacterSummary) => void;
+    mocked.fetchCharacter.mockImplementation(
+      () => new Promise<CharacterSummary>(resolve => { finish = resolve; })
+    );
+
+    render(<App />);
+    await screen.findByRole("button", { name: /Loading/ });
+
+    // The auto-load for Zeuh is still pending. The user starts a new query.
+    const input = screen.getByPlaceholderText("Zeuh") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Arth" } });
+
+    finish(zeuh);
+
+    await screen.findByRole("button", { name: "Search" });
+    expect(input.value).toBe("Arth");
+  });
+
+  it("canonicalizes the input to the API casing when it was not edited mid-flight", async () => {
+    mocked.fetchCharacter.mockResolvedValue({ ...zeuh, name: "Zeuh" });
+
+    render(<App />);
+    await screen.findByText("636");
+
+    const input = screen.getByPlaceholderText("Zeuh") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "zeuh" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(input.value).toBe("Zeuh"));
+  });
+
   it("keeps the search button at a fixed minimum width while loading", async () => {
     let finish!: (value: CharacterSummary) => void;
     mocked.fetchCharacter.mockImplementation(
