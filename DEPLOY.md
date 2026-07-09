@@ -26,7 +26,9 @@ That is normal for Render's free tier.
    jdbc:postgresql://ep-xxxx.us-east-2.aws.neon.tech/neondb?sslmode=require
    ```
 
-Flyway creates the `character_lookup` table automatically on first boot (`V1__init.sql`).
+Under the `prod` profile, Flyway creates the `character_lookup` table automatically on first
+boot (`V1__init.sql`). Locally (default profile) the app runs on in-memory H2 and Hibernate
+builds the schema, so no database setup is needed to run it on your machine.
 
 ## 2. Deploy the app (Render)
 
@@ -42,14 +44,16 @@ Flyway creates the `character_lookup` table automatically on first boot (`V1__in
 
    | Key | Value |
    |---|---|
+   | `SPRING_PROFILES_ACTIVE` | `prod` |
    | `BLIZZARD_CLIENT_ID` | your Battle.net client id |
    | `BLIZZARD_CLIENT_SECRET` | your Battle.net client secret |
    | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://ep-xxxx...neon.tech/neondb?sslmode=require` |
    | `SPRING_DATASOURCE_USERNAME` | Neon user |
    | `SPRING_DATASOURCE_PASSWORD` | Neon password |
 
-   `PORT` and `SPRING_DOCKER_COMPOSE_ENABLED` are handled for you (Render sets `PORT` and the
-   Dockerfile disables the local Postgres auto-start).
+   `SPRING_PROFILES_ACTIVE=prod` is what switches the app off the in-memory H2 default and
+   onto Neon Postgres with Flyway. Without it, Render would boot on throwaway H2 and lose the
+   history on every restart. `PORT` is set for you by Render.
 5. **Create Web Service.** First build takes a few minutes (Maven + npm). When it's live,
    open the Render URL. The page should load and Search should work.
 
@@ -78,6 +82,11 @@ The app also runs on a home Linux box exposed through Tailscale Funnel at
 `APP_BASE_PATH=/wow` so it serves under a subpath behind the funnel proxy. The health
 endpoint's CORS list in `HealthController` includes that origin so the warm-up pinger
 can poll either deployment.
+
+The box copy runs on the default (H2) profile, so it uses in-memory storage and never
+touches Neon. Only add `SPRING_PROFILES_ACTIVE=prod` and the `SPRING_DATASOURCE_*` vars
+there if you actually want the box to share the Neon database. Its "recently viewed"
+history is in-memory and resets whenever the box restarts.
 
 ## Updating
 

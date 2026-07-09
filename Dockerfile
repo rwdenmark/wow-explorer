@@ -29,8 +29,9 @@ WORKDIR /app
 COPY --from=backend /app/target/*.jar app.jar
 # Use up to 75% of the container's memory for the heap (tuned for a 512 MB free tier).
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
-# No Docker daemon or compose file exists in the container, so keep the local-dev
-# auto-start off and startup won't try (and fail) to bring up a Postgres container.
-ENV SPRING_DOCKER_COMPOSE_ENABLED=false
+# The image defaults to the in-memory H2 profile, so it boots with no database to
+# configure. Render runs it on Postgres by setting SPRING_PROFILES_ACTIVE=prod plus
+# the SPRING_DATASOURCE_* vars (Neon). A self-hosted copy left without those runs on
+# throwaway H2, which is fine for a demo.
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

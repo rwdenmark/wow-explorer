@@ -9,28 +9,29 @@ server:
 spring:
   application:
     name: wow-explorer
-  # Load the repo-root .env (KEY=VALUE) so BLIZZARD_* and POSTGRES_* resolve when
-  # running from the IDE or `mvn spring-boot:run`. Working dir is backend/, so it's
-  # one level up. `optional:` keeps tests/CI green when no .env is present.
+  # Load the repo-root .env (KEY=VALUE) so BLIZZARD_* resolve when running from the
+  # IDE or `mvn spring-boot:run`. Working dir is backend/, so it's one level up.
+  # `optional:` keeps tests/CI green when no .env is present.
   config:
     import: "optional:file:../.env[.properties]"
-  # Bring up the Postgres container automatically on startup and connect to it.
-  # `start-only` leaves it running after the app stops (matches docker compose up -d).
-  docker:
-    compose:
-      file: ../docker-compose.yml
-      lifecycle-management: start-only
+  # Dev default: in-memory H2, schema built by Hibernate from the JPA entities. No
+  # Postgres or Docker needed to run locally. Prod (Render) activates the `prod`
+  # profile below for Neon Postgres with Flyway-managed migrations.
   datasource:
-    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:wow_explorer}
-    username: ${POSTGRES_USER:wow}
-    password: ${POSTGRES_PASSWORD:wow}
+    url: jdbc:h2:mem:wowexplorer;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
     open-in-view: false
   flyway:
-    enabled: true
-    locations: classpath:db/migration
+    enabled: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
 
 blizzard:
   client-id: ${BLIZZARD_CLIENT_ID}
@@ -49,3 +50,24 @@ logging:
   level:
     com.wowexplorer: DEBUG
     org.springframework.web.client.RestClient: INFO
+
+---
+# Prod (Render): run with SPRING_PROFILES_ACTIVE=prod. The datasource url, username,
+# and password come from the SPRING_DATASOURCE_* env vars (Neon). Flyway owns the
+# schema; Hibernate only validates the mapping against it.
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  h2:
+    console:
+      enabled: false

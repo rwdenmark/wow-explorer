@@ -8,7 +8,7 @@ Local WoW character explorer. The Spring Boot backend pulls from the Battle.net 
 ## Stack
 
 - Backend: Java 21, Spring Boot 3.5, Maven, Spring Data JPA, Flyway, Caffeine cache
-- Database: Postgres 16 (via docker-compose)
+- Database: in-memory H2 for local dev (default profile), Postgres for prod (`prod` profile)
 - Frontend: Vite + React 18 + TypeScript + Tailwind
 - External APIs: Battle.net (OAuth Client Credentials), Raider.IO (no auth)
 
@@ -16,7 +16,7 @@ Local WoW character explorer. The Spring Boot backend pulls from the Battle.net 
 
 ```
 wow-explorer/
-├── docker-compose.yml         Postgres only
+├── docker-compose.yml         Optional local Postgres (not needed for dev; H2 is the default)
 ├── .env                       Local credentials (gitignored)
 ├── .env.example               Template
 ├── backend/                   Spring Boot
@@ -30,19 +30,19 @@ Maven project, or right-click it and pick **Add as Maven Project** if the IDE mi
 
 ## Prereqs
 
-- Docker Desktop
 - JDK 21 (use `java -version` to confirm)
 - Maven 3.9+ (or use IntelliJ's bundled one)
 - Node 20+
+- Docker Desktop only if you want to run against real Postgres locally (optional)
 
 ## Run it
 
 First time only, copy `.env.example` to `.env` and fill in your Battle.net Client ID + Secret.
 
-The backend starts Postgres for you. On startup it runs `docker compose up`, waits for the
-healthcheck, loads `.env`, and connects, via Spring Boot's docker-compose support
-(`spring-boot-docker-compose`) plus `spring.config.import` of the repo-root `.env`. So you
-do **not** need a separate `docker compose up -d` or to export `.env` by hand.
+Local dev runs on an in-memory H2 database by default, so there is nothing to install or
+start for the data layer. The backend loads `.env` via `spring.config.import`, builds the
+H2 schema from the JPA entities on startup, and connects automatically. The data is
+in-memory, so the "recently viewed" history resets each time the backend restarts.
 
 **One command (Windows):**
 
@@ -50,14 +50,14 @@ do **not** need a separate `docker compose up -d` or to export `.env` by hand.
 .\start.ps1
 ```
 
-Brings up Postgres, the backend (`mvn spring-boot:run`), and the frontend, each in its own
-window. Flags are `-SkipFrontend` and `-SkipBackend`.
+Launches the backend (`mvn spring-boot:run`) and the frontend, each in its own window.
+Flags are `-SkipFrontend` and `-SkipBackend`.
 
 **Or run the pieces yourself:**
 
 ```bash
 # Backend, from your IDE (run WowExplorerApplication) or the CLI.
-# Postgres + .env are handled automatically. Docker Desktop must be running.
+# Runs on in-memory H2; .env is loaded automatically. No Docker needed.
 cd backend
 mvn spring-boot:run
 
@@ -70,9 +70,10 @@ npm run dev
 Open http://localhost:5173. The page auto-loads Zeuh / Proudmoore on first visit, so it is
 never blank. Search for any other character from there.
 
-> Postgres is left running when the backend stops (`lifecycle-management: start-only`). Stop it
-> with `docker compose down`. To opt out of the auto-start, set `spring.docker.compose.enabled: false`.
-> The compose file binds Postgres to 127.0.0.1 only, so nothing off this machine can reach it.
+> To develop against real Postgres instead of H2, bring up the bundled container with
+> `docker compose up -d`, then run the backend with `SPRING_PROFILES_ACTIVE=prod` and point
+> `SPRING_DATASOURCE_URL/USERNAME/PASSWORD` at it. The compose file binds Postgres to
+> 127.0.0.1 only, so nothing off this machine can reach it.
 
 ## How auth works
 

@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-  One-command local startup for wow-explorer: Postgres + Spring Boot backend + Vite frontend.
+  One-command local startup for wow-explorer: Spring Boot backend + Vite frontend.
 
 .DESCRIPTION
   - Loads .env into this process (Maven/spring-boot:run does NOT read .env on its own).
-  - Brings up the Postgres container and waits for its healthcheck.
   - Launches the backend and frontend, each in its own PowerShell window, so logs stay separate.
+  Local dev uses in-memory H2, so no database or Docker is needed.
 
 .EXAMPLE
   .\start.ps1
-  .\start.ps1 -SkipFrontend     # DB + backend only
+  .\start.ps1 -SkipFrontend     # backend only
 #>
 [CmdletBinding()]
 param(
@@ -34,24 +34,9 @@ Get-Content $envFile | ForEach-Object {
     $val = $line.Substring($idx + 1).Trim()
     Set-Item -Path "env:$key" -Value $val
 }
-Write-Host "[start] Loaded .env (POSTGRES_PORT=$env:POSTGRES_PORT)" -ForegroundColor Cyan
+Write-Host "[start] Loaded .env" -ForegroundColor Cyan
 
-# --- 2. Postgres ---
-Write-Host "[start] Bringing up Postgres..." -ForegroundColor Cyan
-docker compose up -d
-if ($LASTEXITCODE -ne 0) { throw "docker compose up failed." }
-
-Write-Host "[start] Waiting for Postgres healthcheck..." -ForegroundColor Cyan
-$deadline = (Get-Date).AddSeconds(60)
-do {
-    $status = (docker inspect -f '{{.State.Health.Status}}' wow-explorer-postgres 2>$null)
-    if ($status -eq 'healthy') { break }
-    if ((Get-Date) -gt $deadline) { throw "Postgres did not become healthy within 60s (last status: '$status')." }
-    Start-Sleep -Milliseconds 1000
-} while ($true)
-Write-Host "[start] Postgres healthy." -ForegroundColor Green
-
-# --- 3. Backend (new window, inherits the .env vars set above) ---
+# --- 2. Backend (new window, inherits the .env vars set above) ---
 if (-not $SkipBackend) {
     Write-Host "[start] Launching backend (mvn spring-boot:run)..." -ForegroundColor Cyan
     $backendDir = Join-Path $root 'backend'
@@ -61,7 +46,7 @@ if (-not $SkipBackend) {
     )
 }
 
-# --- 4. Frontend (new window) ---
+# --- 3. Frontend (new window) ---
 if (-not $SkipFrontend) {
     Write-Host "[start] Launching frontend (npm run dev)..." -ForegroundColor Cyan
     $frontendDir = Join-Path $root 'frontend'
@@ -74,4 +59,4 @@ if (-not $SkipFrontend) {
 
 Write-Host ""
 Write-Host "[start] Up. Backend: http://localhost:8080  Frontend: http://localhost:5173" -ForegroundColor Green
-Write-Host "[start] Postgres stays running. Stop it with: docker compose down" -ForegroundColor DarkGray
+Write-Host "[start] Running on in-memory H2 (no database to stop)." -ForegroundColor DarkGray
