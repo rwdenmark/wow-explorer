@@ -61,6 +61,12 @@ spring:
       on-profile: prod
   datasource:
     driver-class-name: org.postgresql.Driver
+    hikari:
+      # HikariCP 6 (Spring Boot 3.5) defaults keepalive-time to 2 minutes, which pings Neon
+      # every 2 minutes and blocks its scale-to-zero. 0 disables the keepalive. Note the env
+      # var SPRING_DATASOURCE_HIKARI_KEEPALIVE_TIME never bound (the correct env form is
+      # SPRING_DATASOURCE_HIKARI_KEEPALIVETIME), which is why this lives here instead.
+      keepalive-time: 0
   jpa:
     hibernate:
       ddl-auto: validate
